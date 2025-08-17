@@ -1,0 +1,33 @@
+# Executable files
+*.exe
+
+# Folders to ignore
+downloads/
+__pycache__/
+.venv/
+.git/
+
+# Python cache files
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+env/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+Thumbs.db
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
