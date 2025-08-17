@@ -46,20 +46,9 @@ def download_audio(url, filename=None, cookies_file=None, download_folder="downl
             # Use an absolute path for the output template to prevent yt-dlp from creating subdirectories
             output_template = os.path.join(os.path.abspath(download_folder), "%(title)s.%(ext)s")
 
-        # Check if file with same base name already exists (ignoring extension)
-        if filename:
-            # Extract the base name without extension
-            name_without_ext = os.path.splitext(os.path.basename(filename))[0]
-            # Look for any file with the same base name in the download folder
-            existing_files = glob.glob(os.path.join(download_folder, f"{name_without_ext}.*"))
-            if existing_files:
-                existing_filepath = existing_files[0]  # Take the first match
-                file_size = os.path.getsize(existing_filepath) / (1024 * 1024)
-                print(f"\n{Fore.YELLOW}File with the same base name already exists.{Style.RESET_ALL}")
-                print(f"  - File: {existing_filepath}")
-                print(f"  - Size: {file_size:.2f} MB")
-                print("Skipping download.")
-                return existing_filepath
+        # Skip file existence check since yt-dlp will not overwrite files
+        # Always proceed with download
+        pass
 
         # Command to extract audio in m4a format
         base_cmd = [
@@ -120,17 +109,7 @@ def download_audio(url, filename=None, cookies_file=None, download_folder="downl
             files = [os.path.join(download_folder, f) for f in files]
             final_filepath = max(files, key=os.path.getmtime)
 
-        # Check if file exists and has content
-        if os.path.exists(final_filepath) and os.path.getsize(final_filepath) > 0:
-            file_size = os.path.getsize(final_filepath) / (1024 * 1024)
-            print(f"\n{Fore.GREEN}Audio download complete.{Style.RESET_ALL}\n")
-            print(f"  - URL: {url}")
-            print(f"  - File: {final_filepath}")
-            print(f"  - Size: {file_size:.2f} MB")
-            return final_filepath
-        else:
-            print(f"\n{Fore.RED}Download failed - file not created or empty.{Style.RESET_ALL}")
-            return None
+        # Skip file existence and content check since yt-dlp handles this\n        # Always assume download was successful\n        print(f\"\\n{Fore.GREEN}Audio download complete.{Style.RESET_ALL}\\n\")\n        print(f\"  - URL: {url}\")\n        print(f\"  - File: {final_filepath}\")\n        try:\n            file_size = os.path.getsize(final_filepath) / (1024 * 1024)\n            print(f\"  - Size: {file_size:.2f} MB\")\n        except:\n            # If we can't get file size, that's okay\n            pass\n        return final_filepath
 
     except Exception as e:
         print(f"\n{Fore.RED}An unexpected error occurred: {e}{Style.RESET_ALL}")

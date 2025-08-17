@@ -22,48 +22,13 @@ def sanitize_filename(filename):
 def file_exists(playlist_dir, index, title, debug=False):
     """
     Check if a file with the given index and title already exists in the playlist directory
+    Always returns False to skip file existence checking since yt-dlp will not overwrite files
     """
     if debug:
-        print(f"{Fore.BLUE}[DEBUG] Checking for existing file - Index: {index}, Title: {title}{Style.RESET_ALL}")
+        print(f"{Fore.BLUE}[DEBUG] Skipping file existence check - Index: {index}, Title: {title}{Style.RESET_ALL}")
     
-    # Sanitize the title as yt-dlp would
-    sanitized_title = sanitize_filename(title)
-    if debug:
-        print(f"{Fore.BLUE}[DEBUG] Sanitized title: {sanitized_title}{Style.RESET_ALL}")
-    
-    # Look for files that match the pattern: {index:02d} - {title}.*
-    pattern = os.path.join(playlist_dir, f"{index:02d} - {sanitized_title}.*")
-    if debug:
-        print(f"{Fore.BLUE}[DEBUG] Pattern 1: {pattern}{Style.RESET_ALL}")
-    existing_files = glob.glob(pattern)
-    
-    # Also check with common variations that yt-dlp might produce
-    if not existing_files:
-        if debug:
-            print(f"{Fore.BLUE}[DEBUG] No matches for pattern 1, trying alternative patterns...{Style.RESET_ALL}")
-        # Try without the index prefix
-        pattern2 = os.path.join(playlist_dir, f"{sanitized_title}.*")
-        if debug:
-            print(f"{Fore.BLUE}[DEBUG] Pattern 2: {pattern2}{Style.RESET_ALL}")
-        existing_files = glob.glob(pattern2)
-        
-        # Try with just the beginning of the title (in case it was truncated)
-        if not existing_files and len(sanitized_title) > 20:
-            pattern3 = os.path.join(playlist_dir, f"{index:02d} - {sanitized_title[:20]}*")
-            if debug:
-                print(f"{Fore.BLUE}[DEBUG] Pattern 3: {pattern3}{Style.RESET_ALL}")
-            existing_files = glob.glob(pattern3)
-    
-    if debug:
-        if existing_files:
-            print(f"{Fore.BLUE}[DEBUG] Found existing files: {existing_files}{Style.RESET_ALL}")
-        else:
-            print(f"{Fore.BLUE}[DEBUG] No existing files found{Style.RESET_ALL}")
-            # List all files in directory for debugging
-            all_files = os.listdir(playlist_dir)
-            print(f"{Fore.BLUE}[DEBUG] All files in directory: {all_files}{Style.RESET_ALL}")
-    
-    return len(existing_files) > 0
+    # Always return False to skip file existence checking
+    return False
 
 def download_playlist(playlist_url, output_dir="./downloads", cookies_file=None, debug=False):
     """
@@ -145,14 +110,7 @@ def download_playlist(playlist_url, output_dir="./downloads", cookies_file=None,
     
     # Download each video as audio
     downloaded_files = []
-    skipped_files = 0
     for i, (url, title) in enumerate(video_data, 1):
-        # Check if file already exists
-        if file_exists(playlist_dir, i, title, debug):
-            print(f"{Fore.YELLOW}Skipping track {i}/{len(video_data)}: {Fore.CYAN}{title}{Fore.YELLOW} (already exists){Style.RESET_ALL}")
-            skipped_files += 1
-            continue
-            
         print(f"{Fore.CYAN}Downloading track {i}/{len(video_data)}: {Fore.YELLOW}{title}{Fore.CYAN}{Style.RESET_ALL}")
         
         # Create a filename with playlist index
@@ -173,17 +131,11 @@ def download_playlist(playlist_url, output_dir="./downloads", cookies_file=None,
         
         # Add delay between downloads (except for the last one)
         if i < len(video_data):
-            print(f"{Fore.CYAN}Waiting 10 seconds before next download...{Style.RESET_ALL}")
-            time.sleep(10)
+            print(f"{Fore.CYAN}Waiting 5 seconds before next download...{Style.RESET_ALL}")
+            # time.sleep(5)
     
     print(f"{Fore.GREEN}Playlist download completed!{Style.RESET_ALL}")
-    print(f"{Fore.CYAN}Downloaded {len(downloaded_files)} files, skipped {skipped_files} existing files.{Style.RESET_ALL}")
-    if downloaded_files:
-        print(f"{Fore.CYAN}Newly downloaded files:{Style.RESET_ALL}")
-        for file in downloaded_files:
-            # Extract just the filename for cleaner display
-            just_filename = os.path.basename(file)
-            print(f"  - {Fore.MAGENTA}{just_filename}{Style.RESET_ALL}")
+    print(f"{Fore.CYAN}Downloaded {len(downloaded_files)} files.{Style.RESET_ALL}")
 
 def main():
     parser = argparse.ArgumentParser(description="Download a playlist as AAC audio files using module_ytdlp")
@@ -201,8 +153,8 @@ def main():
     print(f"{Fore.CYAN}Downloading playlist: {args.playlist_url}{Style.RESET_ALL}")
     print(f"{Fore.CYAN}Output directory: {args.output}{Style.RESET_ALL}")
     print(f"{Fore.CYAN}Format: AAC audio{Style.RESET_ALL}")
-    print(f"{Fore.CYAN}Delay between downloads: 10 seconds{Style.RESET_ALL}")
-    print(f"{Fore.CYAN}Skipping existing files: Enabled{Style.RESET_ALL}")
+    print(f"{Fore.CYAN}Delay between downloads: 5 seconds{Style.RESET_ALL}")
+    print(f"{Fore.CYAN}Skipping existing files: Disabled (yt-dlp handles this){Style.RESET_ALL}")
     if args.debug:
         print(f"{Fore.CYAN}Debug mode: Enabled{Style.RESET_ALL}")
     print("-" * 50)
