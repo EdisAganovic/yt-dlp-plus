@@ -26,7 +26,7 @@ def download_playlist(playlist_url, output_dir="./downloads", cookies_file=None,
     ffprobe_path = os.path.join(script_dir, "ffprobe.exe")
     
     if not os.path.exists(ffmpeg_path) or not os.path.exists(ffprobe_path):
-        print(f"{Fore.RED}ffmpeg.exe or ffprobe.exe not found in the current directory.{Style.RESET_ALL}")
+        print(f"{Fore.RED}ffmpeg.exe or ffprobe.exe not found. Expected paths: {ffmpeg_path} or {ffprobe_path}{Style.RESET_ALL}")
         sys.exit(1)
     
     os.makedirs(output_dir, exist_ok=True)
