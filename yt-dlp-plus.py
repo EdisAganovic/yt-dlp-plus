@@ -5,8 +5,18 @@ import glob
 import subprocess
 import time
 import re
+from urllib.parse import urlparse
 from colorama import Fore, Style
 from module_ytdlp import check_and_update_ytdlp, download_audio
+
+
+def is_valid_url(url):
+    """Validate if the provided string is a valid URL."""
+    try:
+        result = urlparse(url)
+        return all([result.scheme, result.netloc])
+    except:
+        return False
 
 def sanitize_filename(filename):
     filename = re.sub(r'[<>:"/\\|?*]', '', filename)
@@ -20,64 +30,78 @@ def file_exists(playlist_dir, index, title, debug=False):
     
     return False
 
-def download_playlist(playlist_url, output_dir="./downloads", cookies_file=None, debug=False):
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    ffmpeg_path = os.path.join(script_dir, "ffmpeg.exe")
-    ffprobe_path = os.path.join(script_dir, "ffprobe.exe")
+def run_yt_dlp_command(cmd, cookies_file, description, playlist_url):
+    """Run a yt-dlp command and return the result."""
+    if cookies_file and os.path.exists(cookies_file):
+        cmd.extend(["--cookies", cookies_file])
     
-    if not os.path.exists(ffmpeg_path) or not os.path.exists(ffprobe_path):
-        print(f"{Fore.RED}ffmpeg.exe or ffprobe.exe not found. Expected paths: {ffmpeg_path} or {ffprobe_path}{Style.RESET_ALL}")
+    cmd.append(playlist_url)
+    
+    print(f"{Fore.CYAN}{description}{Style.RESET_ALL}")
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        return result
+    except subprocess.CalledProcessError as e:
+        print(f"{Fore.RED}Error {description.lower()}: {e}{Style.RESET_ALL}")
+        sys.exit(1)
+
+def download_playlist(playlist_url, output_dir="./downloads", cookies_file=None, debug=False):
+    # Validate URL
+    if not is_valid_url(playlist_url):
+        print(f"{Fore.RED}Error: Invalid URL provided.{Style.RESET_ALL}")
         sys.exit(1)
     
+    # Create output directory
     os.makedirs(output_dir, exist_ok=True)
     
+    # Get playlist information (title and ID)
     playlist_info_cmd = [
         "yt-dlp",
         "--flat-playlist",
         "--print", "%(title)s - %(id)s",
-        playlist_url
     ]
     
-    if cookies_file and os.path.exists(cookies_file):
-        playlist_info_cmd.extend(["--cookies", cookies_file])
+    result = run_yt_dlp_command(
+        playlist_info_cmd, 
+        cookies_file, 
+        "Getting playlist information...", 
+        playlist_url
+    )
     
-    print(f"{Fore.CYAN}Getting playlist information...{Style.RESET_ALL}")
-    try:
-        result = subprocess.run(playlist_info_cmd, capture_output=True, text=True, check=True)
-        playlist_title_with_id = result.stdout.strip().split('\n')[0]
-        playlist_dir = os.path.join(output_dir, playlist_title_with_id)
-        os.makedirs(playlist_dir, exist_ok=True)
-        print(f"{Fore.CYAN}Playlist directory: {playlist_dir}{Style.RESET_ALL}")
-    except subprocess.CalledProcessError as e:
-        print(f"{Fore.RED}Error getting playlist information: {e}{Style.RESET_ALL}")
-        sys.exit(1)
+    playlist_title_with_id = result.stdout.strip().split('\n')[0]
+    playlist_dir = os.path.join(output_dir, playlist_title_with_id)
+    os.makedirs(playlist_dir, exist_ok=True)
+    print(f"{Fore.CYAN}Playlist directory: {playlist_dir}{Style.RESET_ALL}")
     
+    # Get playlist video entries
     list_cmd = [
         "yt-dlp",
         "--flat-playlist",
         "--print", "%(url)s|%(title)s",
-        playlist_url
     ]
     
-    if cookies_file and os.path.exists(cookies_file):
-        list_cmd.extend(["--cookies", cookies_file])
+    result = run_yt_dlp_command(
+        list_cmd, 
+        cookies_file, 
+        "Getting playlist information...", 
+        playlist_url
+    )
     
-    print(f"{Fore.CYAN}Getting playlist information...{Style.RESET_ALL}")
-    try:
-        result = subprocess.run(list_cmd, capture_output=True, text=True, check=True)
-        video_entries = result.stdout.strip().split('\n')
-        video_data = []
-        for entry in video_entries:
-            parts = entry.split('|', 1)
-            if len(parts) == 2:
-                video_data.append((parts[0], parts[1]))
-            else:
-                video_data.append((parts[0], "Unknown Title"))
-        
-        print(f"{Fore.CYAN}Found {len(video_data)} videos in playlist.{Style.RESET_ALL}")
-    except subprocess.CalledProcessError as e:
-        print(f"{Fore.RED}Error getting playlist information: {e}{Style.RESET_ALL}")
-        sys.exit(1)
+    video_entries = result.stdout.strip().split('
+')
+    video_data = []
+    for entry in video_entries:
+        parts = entry.split('|', 1)
+        if len(parts) == 2:
+            video_data.append((parts[0], parts[1]))
+        else:
+            video_data.append((parts[0], \"Unknown Title\"))
+    
+    if not video_data:
+        print(f\"{Fore.YELLOW}No videos found in the playlist.{Style.RESET_ALL}\")
+        return
+    
+    print(f\"{Fore.CYAN}Found {len(video_data)} videos in playlist.{Style.RESET_ALL}\")
     
     downloaded_files = []
     for i, (url, title) in enumerate(video_data, 1):

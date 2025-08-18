@@ -1,7 +1,17 @@
 @echo off
 echo Starting yt-dlp playlist downloader...
 echo.
-yt-dlp-plus.exe "https://www.youtube.com/playlist?list=PLFsHYwldGGkLhHy-0_yf1wQXbe5tHj8gR"
+
+set /p playlist_url="Enter the playlist URL: "
+echo.
+
+if "%playlist_url%"=="" (
+    echo No URL entered. Exiting...
+    pause
+    exit /b
+)
+
+yt-dlp-plus.exe "%playlist_url%"
 echo.
 echo Download completed!
 pause

@@ -1,11 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-
 a = Analysis(
-    ['download_playlist.py'],
+    ['yt-dlp-plus.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[
+        ('module_ytdlp.py', '.'),
+    ],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -14,6 +15,7 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -22,7 +24,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='download_playlist',
+    name='yt-dlp-plus',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

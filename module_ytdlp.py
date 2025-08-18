@@ -9,14 +9,16 @@ def check_and_update_ytdlp():
     print(f"{Fore.CYAN}Checking for yt-dlp updates...{Style.RESET_ALL}")
     try:
         version_cmd = ["yt-dlp", "--version"]
-        try:
-            version_result = subprocess.run(version_cmd, check=True, capture_output=True, text=True)
-            print(f"{Fore.CYAN}Current yt-dlp version: {version_result.stdout.strip()}{Style.RESET_ALL}")
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            print(f"{Fore.YELLOW}yt-dlp not found or no version information available.{Style.RESET_ALL}")
+        version_result = subprocess.run(version_cmd, check=True, capture_output=True, text=True)
+        print(f"{Fore.CYAN}Current yt-dlp version: {version_result.stdout.strip()}{Style.RESET_ALL}")
+    except FileNotFoundError:
+        print(f"{Fore.YELLOW}yt-dlp not found. Please install yt-dlp.{Style.RESET_ALL}")
     except subprocess.CalledProcessError as e:
-        print(f"{Fore.RED}Error updating yt-dlp: {e}\n{e.stderr}{Style.RESET_ALL}")
-        return False
+        print(f"{Fore.RED}Error checking yt-dlp version: {e}{Style.RESET_ALL}")
+        if e.stderr:
+            print(f"{Fore.RED}Error details: {e.stderr.decode()}{Style.RESET_ALL}")
+    except Exception as e:
+        print(f"{Fore.RED}Unexpected error checking yt-dlp version: {e}{Style.RESET_ALL}")
 
 def download_audio(url, filename=None, cookies_file=None, download_folder="downloads", debug=False):
     url = url.split('&')[0]
@@ -175,6 +177,15 @@ def download_audio(url, filename=None, cookies_file=None, download_folder="downl
   
         return final_filepath
 
+    except subprocess.TimeoutExpired:
+        print(f"\n{Fore.RED}Download timed out.{Style.RESET_ALL}")
+        return None
+    except PermissionError:
+        print(f"\n{Fore.RED}Permission denied when accessing files.{Style.RESET_ALL}")
+        return None
+    except FileNotFoundError:
+        print(f"\n{Fore.RED}Required file not found.{Style.RESET_ALL}")
+        return None
     except Exception as e:
         print(f"\n{Fore.RED}An unexpected error occurred: {e}{Style.RESET_ALL}")
         return None
