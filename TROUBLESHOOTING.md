@@ -21,7 +21,10 @@ This guide will help you resolve common issues with the playlist downloader scri
 **Problem**: Error message saying "yt-dlp not found".
 
 **Solutions**:
-- Make sure yt-dlp is installed: `pip install yt-dlp`
+- Make sure yt-dlp is installed as an executable:
+  - Windows: Download the latest release from https://github.com/yt-dlp/yt-dlp/releases
+  - macOS: `brew install yt-dlp`
+  - Linux: `sudo apt install yt-dlp` (Ubuntu/Debian) or equivalent
 - Check that yt-dlp is in your PATH:
   ```bash
   yt-dlp --version

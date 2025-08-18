@@ -2,15 +2,12 @@ import subprocess
 import sys
 import os
 import glob
+import time
 from colorama import Fore, Style
 
 def check_and_update_ytdlp():
-    """
-    Checks for yt-dlp updates and installs or upgrades it.
-    """
     print(f"{Fore.CYAN}Checking for yt-dlp updates...{Style.RESET_ALL}")
     try:
-        # Get current yt-dlp version
         version_cmd = ["yt-dlp", "--version"]
         try:
             version_result = subprocess.run(version_cmd, check=True, capture_output=True, text=True)
@@ -21,74 +18,58 @@ def check_and_update_ytdlp():
         print(f"{Fore.RED}Error updating yt-dlp: {e}\n{e.stderr}{Style.RESET_ALL}")
         return False
 
-def download_audio(url, filename=None, cookies_file=None, download_folder="downloads"):
-    """
-    Downloads audio from a URL using yt-dlp into a specified folder.
-    Returns the path to the downloaded file.
-    """
+def download_audio(url, filename=None, cookies_file=None, download_folder="downloads", debug=False):
     url = url.split('&')[0]
 
     os.makedirs(download_folder, exist_ok=True)
 
     try:
-        # 1. Get the final filename from yt-dlp before downloading
         if filename:
-            # If filename is provided without extension, add .m4a
             name, ext = os.path.splitext(filename)
             if not ext:
                 filename = name + ".m4a"
-            # Ensure the filename doesn't contain path separators
             filename = os.path.basename(filename)
-            # Use an absolute path for the output template to prevent yt-dlp from creating subdirectories
-            output_template = os.path.join(os.path.abspath(download_folder), filename)
+            name_without_ext = os.path.splitext(filename)[0]
+            output_template = os.path.join(os.path.abspath(download_folder), name_without_ext)
         else:
-            # Default to m4a format
-            # Use an absolute path for the output template to prevent yt-dlp from creating subdirectories
-            output_template = os.path.join(os.path.abspath(download_folder), "%(title)s.%(ext)s")
+            output_template = os.path.join(os.path.abspath(download_folder), "%(title)s")
 
-        # Skip file existence check since yt-dlp will not overwrite files
-        # Always proceed with download
-        pass
-
-        # Command to extract audio in m4a format
         base_cmd = [
-            sys.executable, "-m", "yt_dlp",
+            "yt-dlp",
             "--ignore-errors",
             "--extractor-args", "youtube:player_client=default,-ios",
             "--fragment-retries", "infinite",
             "--retry-sleep", "fragment:exp=1:300",
-            "--extract-audio",
-            "--audio-format", "m4a",
-            "--audio-quality", "0",  # Best quality
-            "-o", output_template,
+            "-f", "bestaudio[ext=m4a][acodec^=mp4a]",
+            "--no-post-overwrites",
+            "-o", output_template + ".%(ext)s",
         ]
         
         if cookies_file and os.path.exists(cookies_file):
             print(f"{Fore.CYAN}Using cookies from: {cookies_file}{Style.RESET_ALL}")
             base_cmd.extend(["--cookies", cookies_file])
 
-        # Add URL to command
         base_cmd.append(url)
 
-        print(f"{Fore.CYAN}Downloading audio from '{url}'...{Style.RESET_ALL}")
+        print(f"{Fore.CYAN}- {url} {Style.RESET_ALL}")
         
-        # Execute download command
         result = subprocess.run(base_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         
         if result.returncode != 0:
             print(f"\n{Fore.RED}An error occurred while downloading audio (Exit Code: {result.returncode}).{Style.RESET_ALL}")
             if result.stderr:
-                print(f"{Fore.RED}{result.stderr.decode()}{Style.RESET_ALL}")
+                stderr_lines = result.stderr.decode().strip().split('\n')
+                last_lines = stderr_lines[-3:] if len(stderr_lines) > 3 else stderr_lines
+                for line in last_lines:
+                    print(f"{Fore.RED}{line}{Style.RESET_ALL}")
             return None
 
-        # Get the actual downloaded file path
         get_filename_cmd = [
-            sys.executable, "-m", "yt_dlp",
+            "yt-dlp",
             "--extractor-args", "youtube:player_client=default,-ios",
             "--get-filename",
-            "--extract-audio",
-            "--audio-format", "m4a",
-            "-o", output_template,
+            "-f", "bestaudio[ext=m4a][acodec^=mp4a]",
+            "-o", output_template + ".%(ext)s",
         ]
         
         if cookies_file and os.path.exists(cookies_file):
@@ -96,20 +77,103 @@ def download_audio(url, filename=None, cookies_file=None, download_folder="downl
         get_filename_cmd.append(url)
         
         filename_result = subprocess.run(get_filename_cmd, capture_output=True, text=True)
+        final_filepath = None
+        
         if filename_result.returncode == 0:
-            final_filepath = filename_result.stdout.strip().splitlines()[-1]
+            expected_filename = filename_result.stdout.strip().splitlines()[-1]
+            # For the new method, the extension is already included in the filename
+            final_filepath = expected_filename
+            
+            if debug:
+                print(f"{Fore.BLUE}[DEBUG] Expected filename: {final_filepath}{Style.RESET_ALL}")
+            
+            # Verify the file exists
+            if not os.path.exists(final_filepath):
+                if debug:
+                    print(f"{Fore.BLUE}[DEBUG] Expected file not found: {final_filepath}{Style.RESET_ALL}")
+                final_filepath = None
         else:
-            # If we can't get the filename, look for the most recent m4a file
-            files = [f for f in os.listdir(download_folder) if f.endswith(('.m4a', '.mp3', '.aac', '.flac', '.wav'))]
-            if not files:
+            if debug:
+                print(f"{Fore.BLUE}[DEBUG] Could not get expected filename from yt-dlp{Style.RESET_ALL}")
+
+        if not final_filepath:
+            files = []
+            for f in os.listdir(download_folder):
+                f_path = os.path.join(download_folder, f)
+                # Skip files with .part extension
+                if os.path.isfile(f_path) and not f.endswith('.part'):
+                    files.append(f_path)
+            
+            if files:
+                final_filepath = max(files, key=os.path.getmtime)
+                
+                if debug:
+                    print(f"{Fore.BLUE}[DEBUG] Found most recent file: {final_filepath}{Style.RESET_ALL}")
+            else:
                 print(f"\n{Fore.RED}Could not locate downloaded audio file.{Style.RESET_ALL}")
                 return None
-                
-            # Get the most recently modified audio file
-            files = [os.path.join(download_folder, f) for f in files]
-            final_filepath = max(files, key=os.path.getmtime)
 
-        # Skip file existence and content check since yt-dlp handles this\n        # Always assume download was successful\n        print(f\"\\n{Fore.GREEN}Audio download complete.{Style.RESET_ALL}\\n\")\n        print(f\"  - URL: {url}\")\n        print(f\"  - File: {final_filepath}\")\n        try:\n            file_size = os.path.getsize(final_filepath) / (1024 * 1024)\n            print(f\"  - Size: {file_size:.2f} MB\")\n        except:\n            # If we can't get file size, that's okay\n            pass\n        return final_filepath
+        max_wait_time = 30
+        wait_interval = 1
+        waited_time = 0
+        
+        while waited_time < max_wait_time:
+            if os.path.exists(final_filepath):
+                # Additional check to ensure the file doesn't have .part extension
+                if not final_filepath.endswith('.part'):
+                    try:
+                        if os.path.getsize(final_filepath) > 0:
+                            if debug:
+                                print(f"{Fore.BLUE}[DEBUG] File found and non-empty after {waited_time} seconds{Style.RESET_ALL}")
+                            break
+                    except OSError:
+                        if debug:
+                            print(f"{Fore.BLUE}[DEBUG] File temporarily inaccessible, waiting...{Style.RESET_ALL}")
+                        pass
+                else:
+                    if debug:
+                        print(f"{Fore.BLUE}[DEBUG] Found .part file, waiting for final file... ({waited_time}s){Style.RESET_ALL}")
+            elif debug:
+                print(f"{Fore.BLUE}[DEBUG] File not found yet, waiting... ({waited_time}s){Style.RESET_ALL}")
+                
+            time.sleep(wait_interval)
+            waited_time += wait_interval
+        
+        if waited_time >= max_wait_time:
+            print(f"{Fore.YELLOW}Warning: File download may not be complete yet.{Style.RESET_ALL}")
+
+        try:
+            time.sleep(1)
+            
+            # Check that the file exists and is not a .part file
+            if os.path.exists(final_filepath) and not final_filepath.endswith('.part'):
+                file_size = os.path.getsize(final_filepath)
+                
+                if debug:
+                    print(f"{Fore.BLUE}[DEBUG] Initial file size: {file_size} bytes{Style.RESET_ALL}")
+                
+                if file_size <= 0:
+                    time.sleep(2)
+                    file_size = os.path.getsize(final_filepath)
+                    
+                    if debug:
+                        print(f"{Fore.BLUE}[DEBUG] File size after additional wait: {file_size} bytes{Style.RESET_ALL}")
+                
+                if file_size <= 0:
+                    print(f"{Fore.YELLOW}Warning: Downloaded file appears to be empty or missing.{Style.RESET_ALL}")
+                    return None
+                elif file_size < 1024:
+                    print(f"{Fore.YELLOW}Warning: Downloaded file is very small ({file_size} bytes).{Style.RESET_ALL}")
+                else:
+                    if debug:
+                        print(f"{Fore.BLUE}[DEBUG] File verification passed: {file_size} bytes.{Style.RESET_ALL}")
+            else:
+                print(f"{Fore.RED}Error: Downloaded file not found at expected location or is a temporary .part file.{Style.RESET_ALL}")
+                return None
+        except Exception as e:
+            print(f"{Fore.YELLOW}Warning: Could not verify file size: {e}{Style.RESET_ALL}")
+  
+        return final_filepath
 
     except Exception as e:
         print(f"\n{Fore.RED}An unexpected error occurred: {e}{Style.RESET_ALL}")

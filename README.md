@@ -20,11 +20,14 @@ A simple Python script to download YouTube playlists and convert them to AAC aud
 
 1. Make sure you have Python 3.x installed
 2. Install the required packages: `pip install -r requirements.txt`
-   - This will install yt-dlp
 3. Install ffmpeg (required for audio extraction and conversion):
    - Windows: Download from https://ffmpeg.org/download.html
    - macOS: `brew install ffmpeg`
    - Linux: `sudo apt install ffmpeg` (Ubuntu/Debian) or equivalent
+4. Install yt-dlp:
+   - Windows: Download the latest release from https://github.com/yt-dlp/yt-dlp/releases
+   - macOS: `brew install yt-dlp`
+   - Linux: `sudo apt install yt-dlp` (Ubuntu/Debian) or equivalent
 
 ## Usage
 
